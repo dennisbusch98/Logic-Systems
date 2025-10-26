@@ -1,0 +1,81 @@
+body { font-family: 'Inter', sans-serif; }
+
+/* Fancy dropdown */
+.fancy-dropdown { background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white; border-radius: 0.5rem; padding: 0.5rem 1rem; }
+.fancy-dropdown:hover { background: linear-gradient(135deg, #2563eb, #1e40af); }
+
+/* Calendar container */
+.calendar-box-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* Month box */
+.month-box {
+    border: 1px solid #e5e7eb;
+    border-radius: 1.5rem;
+    padding: 2rem;
+    margin: 1rem;
+    background-color: #fff;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    transition: all 0.5s ease;
+    opacity: 1;
+    width: calc(100% / 3 - 2rem);
+}
+
+.month-box.zoomed {
+    width: 100%;
+    padding: 4rem;
+    font-size: 2rem;
+    z-index: 10;
+}
+
+.month-box.hidden {
+    display: none;
+}
+
+/* Week box */
+.week-box {
+    border: 1px solid #e5e7eb;
+    border-radius: 1rem;
+    padding: 1.5rem;
+    margin-top: 2rem;
+    background-color: #f9fafb;
+}
+
+/* Vertical line */
+.vertical-line {
+    height: 50px;
+    width: 2px;
+    background-color: #cbd5e1;
+    margin: 1rem auto;
+}
+
+/* Fade in animation */
+.fade-in {
+    animation: fadeIn 0.5s ease-in;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.9); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+/* Checkbox styling */
+.check-box {
+    width: 24px !important;
+    height: 24px !important;
+    accent-color: green;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+    .month-box {
+        width: 100%;
+    }
+    .month-box.zoomed {
+        padding: 2rem;
+        font-size: 1.5rem;
+    }
+}

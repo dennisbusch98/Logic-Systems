@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Labsys v2 – App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="calender.css"/>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .tabs { display:flex; flex-wrap:wrap; gap:.5rem; }
+    .tab { border-radius:.75rem; border:1px solid #e2e8f0; padding:.5rem 1rem; font-size:.875rem; }
+    .tab:hover { background:#f8fafc; }
+    .tab-active { background:#2563eb; color:#fff; border-color:#2563eb; }
+    .bubbles { position:relative; overflow:hidden; background:radial-gradient(circle at 20% 20%, #eef2ff, #f8fafc 60%); min-height:300px; border-radius:1rem; isolation:isolate; }
+    .bubble { position:absolute; border-radius:9999px; opacity:.45; filter:blur(1px); background:linear-gradient(135deg,#93c5fd,#dbeafe); }
+    .bubble.b1 { width:140px; height:140px; left:10%; top:14%; }
+    .bubble.b2 { width:220px; height:220px; right:6%; top:10%; }
+    .bubble.b3 { width:80px; height:80px; left:35%; bottom:12%; }
+    .bubble.b4 { width:160px; height:160px; right:30%; bottom:6%; }
+    .card { box-shadow:0 10px 30px rgba(2,6,23,.06); }
+    .frac-tile { background:#fff; border:1px solid #e2e8f0; border-radius:.75rem; padding:1rem; cursor:pointer; }
+    .frac-tile:hover { box-shadow:0 4px 16px rgba(2,6,23,.08); }
+    .status-dot { width:.75rem; height:.75rem; border-radius:9999px; display:inline-block; }
+    dialog::backdrop { background:rgba(2,6,23,.35); }
+    .k2-cell { border-radius:1rem; border:1px solid #e2e8f0; padding:.5rem; font-size:.875rem; background:#fff; }
+    .k2-green { background:#dcfce7; border-color:#86efac; }
+    .k2-red { background:#fee2e2; border-color:#fca5a5; }
+    .is-active { outline: 2px solid #2563eb; outline-offset:2px; border-radius:.75rem; }
+    .popover { position:absolute; z-index:50; background:#fff; border:1px solid #e2e8f0; border-radius:.5rem; box-shadow:0 10px 30px rgba(2,6,23,.16); min-width:220px; }
+    .popover button { display:block; width:100%; text-align:left; padding:.5rem .75rem; font-size:.875rem; }
+    .popover button:hover { background:#f1f5f9; }
+  </style>
+
+  <!-- Hovedscriptet ditt for PDF osv -->
+  
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+<div class="flex flex-col min-h-screen">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200">
+    <div class="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3">
+      <img src="./pic/logoRapport.png" alt="Feiring" class="h-8 md:h-10 w-auto object-contain"/>
+      <div class="text-sm text-slate-400 ml-auto">Labsys v2</div>
+        <button id="labBtn" class="bg-blue-600 text-white px-3 py-1.5 rounded text-sm ml-4">Lab</button>
+    </div>
+  </header>
+
+  <!-- Nav tabs -->
+  <nav class="bg-white border-b border-slate-200">
+    <div class="mx-auto max-w-7xl px-4 py-3">
+      <div class="tabs">
+        <button class="tab tab-active" data-tab="tab-register">Registrer prøve</button>
+        <button class="tab" data-tab="tab-feedback">Tilbakemeldinger</button>
+        <button class="tab" data-tab="tab-info">Prøveinformasjon</button>
+        <button class="tab" data-tab="tab-calendar2">Kalender2</button>
+        <button class="tab" data-tab="tab-receipts">Kvitteringer</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="flex-1 mx-auto max-w-7xl w-full px-4 py-6 space-y-6">
+    <!-- Velkomst -->
+    <section id="welcome" class="bubbles card p-8">
+      <div class="bubble b1"></div>
+      <div class="bubble b2"></div>
+      <div class="bubble b3"></div>
+      <div class="bubble b4"></div>
+      <div class="relative z-10 text-center max-w-2xl mx-auto">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900">Velkommen til Feiring Bruk</h1>
+        <p class="text-slate-600 mt-2">Start med å velge en fane over, eller gå til <span class="font-semibold">Registrer prøve</span>.</p>
+      </div>
+    </section>
+
+    <!-- Registrer -->
+    <section id="tab-register" class="hidden">
+      <div class="bg-white rounded-xl card p-6">
+        <h2 class="text-xl font-bold mb-4">Registrer prøve</h2>
+        <form id="registerForm" class="grid gap-4 md:grid-cols-2">
+          <div>
+            <label class="block text-sm font-medium">Følgenummer (auto)</label>
+            <input type="text" id="folgenummer" class="mt-1 block w-full border rounded px-2 py-1" readonly/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Dato tatt ut</label>
+            <input type="date" id="dateTaken" class="mt-1 block w-full border rounded px-2 py-1"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Tatt ut av</label>
+            <select id="takenBy" class="mt-1 block w-full border rounded px-2 py-1" required></select> <!-- Endret til select -->
+            </div>
+          <div>
+            <label class="block text-sm font-medium">Avdeling</label>
+            <select id="departmentSelect" class="border rounded px-2 py-1 w-full"></select>
+            <input type="text" id="externalCustomer" class="mt-2 block w-full border rounded px-2 py-1 hidden" placeholder="Kundenavn (Ekstern)"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Fraksjon (d-D)</label>
+            <select id="fractionSelect" class="border rounded px-2 py-1 w-full"></select>
+            <input type="text" id="fractionInput" class="mt-1 block w-full border rounded px-2 py-1 hidden" placeholder="Skriv inn fraksjon (f.eks. 11-16)"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Varestatus</label>
+            <select id="varestatus" class="border rounded px-2 py-1 w-full">
+              <option>Produksjonskontroll</option>
+              <option>Lager</option>
+              <option>Test</option>
+              <option>FoU</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium">Kommentar</label>
+            <textarea id="commentInput" class="mt-1 block w-full border rounded px-2 py-1"></textarea>
+          </div>
+          <div class="md:col-span-2 flex justify-end gap-2">
+            <button type="submit" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700">Opprett prøve</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Tilbakemeldinger -->
+    <section id="tab-feedback" class="hidden">
+    <div class="bg-white rounded-xl card p-6">
+        <h2 class="text-xl font-bold">Tilbakemeldinger</h2>
+
+        <!-- underfaner -->
+        <div class="flex items-center gap-2 mb-4 mt-3">
+        <button id="fbActiveTab" class="tab tab-active">Aktive</button>
+        <button id="fbLogTab" class="tab">Logg</button>
+
+        <!-- logg-kontroller (vises kun i Logg) -->
+        <div id="fbLogControls" class="ml-auto items-center gap-2 hidden">
+            <select id="logDept" class="border rounded px-2 py-1 text-sm">
+            <option value="">Alle avdelinger</option>
+            </select>
+            <input id="logFrac" class="border rounded px-2 py-1 text-sm" placeholder="Fraksjon"/>
+            <select id="logVarestatus" class="border rounded px-2 py-1 text-sm">
+            <option value="">Alle varestatuser</option>
+            <option>Produksjonskontroll</option>
+            <option>Lager</option>
+            <option>Test</option>
+            <option>FoU</option>
+            </select>
+            <input id="logFrom" type="date" class="border rounded px-2 py-1 text-sm"/>
+            <input id="logTo" type="date" class="border rounded px-2 py-1 text-sm"/>
+
+            <select id="logQuick" class="border rounded px-2 py-1 text-sm">
+            <option value="50">Siste 50</option>
+            <option value="100">Siste 100</option>
+            <option value="year">Siste år</option>
+            </select>
+            <button id="logApply" class="bg-blue-600 text-white px-3 py-1.5 rounded text-sm">Filtrer</button>
+            <button id="logCsv" class="bg-slate-700 text-white px-3 py-1.5 rounded text-sm">Eksporter CSV</button>
+        </div>
+        </div>
+
+        <!-- aktive (ikke-lukkede) -->
+        <div id="feedbackList" class="space-y-4"></div>
+
+        <!-- logg (lukkede) -->
+        <div id="feedbackLog" class="hidden">
+        <div id="feedbackLogList" class="space-y-3"></div>
+        </div>
+    </div>
+    </section>
+
+    <!-- Prøveinformasjon -->
+    <section id="tab-info" class="hidden">
+      <div class="bg-white rounded-xl card p-6 space-y-6">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h2 class="text-xl font-bold">Prøveinformasjon</h2>
+          <div class="flex gap-2 flex-wrap">
+            <select id="infoDept" class="border rounded px-2 py-1 text-sm"></select>
+            <select id="infoStatus" class="border rounded px-2 py-1 text-sm">
+              <option value="">Alle statuser</option>
+              <option>Produksjonskontroll</option>
+              <option>Lager</option>
+              <option>Test</option>
+              <option>FoU</option>
+            </select>
+            <select id="infoFrac" class="border rounded px-2 py-1 text-sm"></select>
+            <input id="infoFrom" type="date" class="border rounded px-2 py-1 text-sm"/>
+            <input id="infoTo" type="date" class="border rounded px-2 py-1 text-sm"/>
+            <!-- Sortering -->
+            <select id="infoSort" class="border rounded px-2 py-1 text-sm">
+              <option value="">Sorter etter …</option>
+              <option value="dateTaken_asc">Dato ↑</option>
+              <option value="dateTaken_desc">Dato ↓</option>
+              <option value="folgenummer_asc">Følgenummer ↑</option>
+              <option value="folgenummer_desc">Følgenummer ↓</option>
+              <option value="takenBy_asc">Prøvetaker A–Å</option>
+              <option value="takenBy_desc">Prøvetaker Å–A</option>
+            </select>
+            <button id="infoApply" class="bg-blue-600 text-white px-3 py-1.5 rounded text-sm">Filtrer</button>
+            <button id="infoCsv" class="bg-slate-700 text-white px-3 py-1.5 rounded text-sm">Eksporter CSV</button>
+          </div>
+        </div>
+
+        <div id="infoStats" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3"></div>
+
+        <div>
+          <h3 class="font-semibold mb-2">Fraksjoner</h3>
+          <div id="fracTiles" class="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6"></div>
+        </div>
+      </div>
+
+      <!-- Fraksjonsdialog -->
+      <dialog id="fracDialog" class="rounded-xl w-full max-w-3xl p-0">
+        <div class="p-5 border-b flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-500">Fraksjon</div>
+            <div id="dlgFracTitle" class="text-lg font-semibold">–</div>
+          </div>
+          <button class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200" onclick="document.getElementById('fracDialog').close()">Lukk</button>
+        </div>
+        <div class="p-5 space-y-5">
+          <div id="dlgStats" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3"></div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="text-sm text-slate-600">1 valgt → enkeltrapport • 2–4 valgt → sammenligning</div>
+            <button id="cmpDownload" class="bg-blue-600 text-white px-3 py-1.5 rounded disabled:opacity-40" disabled>Last ned PDF</button>
+          </div>
+          <div>
+            <h4 class="font-semibold mb-2">Prøver</h4>
+            <div id="dlgSamples" class="space-y-2"></div>
+          </div>
+        </div>
+      </dialog>
+      
+    </section>
+
+    <!-- Kalender2 -->
+   <section id="tab-calendar2" class="hidden">
+      <div class="bg-white rounded-xl card p-6 space-y-6">
+        <h2 class="text-xl font-bold">Kalender2</h2>
+        <div class="flex gap-2">
+          <button class="tab tab-active" data-k2="month">Månedlig prøver</button>
+          <button class="tab" data-k2="week">Ukentlig prøver</button>
+        </div>
+        <div id="k2DeptRow" class="flex gap-2 flex-wrap"></div>
+        <div id="k2Board" class="space-y-6"></div>
+      </div>
+    </section>
+
+    <!-- Kvitteringer -->
+    <section id="tab-receipts" class="hidden">
+      <div class="bg-white rounded-xl card p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-bold">Kvitteringer</h2>
+          <button id="exportAllReceipts" class="bg-slate-700 text-white px-3 py-1.5 rounded text-sm">Last ned alle som PDF</button>
+          <button id="deleteAllReceipts" class="bg-red-600 text-white px-3 py-1.5 rounded text-sm ml-4">Slett alle kvitteringer</button>
+        </div>
+        <div id="receiptsList" class="grid gap-3"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Popover for Kalender2 -->
+<div id="k2Popover" class="popover hidden"></div>
+
+<!-- Modal: Etter opprett prøve -->
+<dialog id="afterCreateDlg" class="rounded-xl w-full max-w-lg p-0">
+  <div class="p-5 border-b">
+    <div class="text-lg font-semibold">Prøve opprettet</div>
+  </div>
+  <div class="p-5 space-y-3">
+    <div id="afterCreateInfo" class="text-sm text-slate-700"></div>
+    <div class="flex items-center justify-end gap-2 pt-2">
+      <button id="btnAnother" class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200">Ny prøve</button>
+      <button id="btnReceipt" class="px-3 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700">Kvittering</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="labPassDlg" class="rounded-xl w-full max-w-md p-0">
+        <div class="p-5 border-b">
+            <div class="text-lg font-semibold">Tilgang til Lab</div>
+        </div>
+        <div class="p-5 space-y-3">
+            <label class="block text-sm font-medium mb-1">Passord</label>
+            <input type="password" id="labPassInput" class="border rounded px-3 py-2 w-full" placeholder="Skriv passord…">
+            <p id="labPassErr" class="text-sm text-red-600 mt-2 hidden">Feil passord.</p>
+            <div class="flex justify-end gap-2">
+            <button id="labPassCancel" class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200">Avbryt</button>
+            <button id="labPassSubmit" class="px-3 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700">OK</button>
+            </div>
+        </div>
+</dialog>
+
+<!-- Modal: Månedlig forespørsel -->
+<dialog id="k2MonthDlg" class="rounded-xl w-full max-w-md p-0">
+  <div class="p-5 border-b">
+    <div class="text-lg font-semibold">Ikke på lager – forespørsel</div>
+  </div>
+  <div class="p-5 space-y-3">
+    <div id="k2MonthInfo" class="text-sm"></div>
+    <label class="block">
+      <span class="text-sm text-slate-600">Signatur</span>
+      <input id="k2MonthSign" class="mt-1 w-full border rounded px-2 py-1" placeholder="Ditt navn"/>
+    </label>
+    <div class="flex justify-end gap-2 pt-2">
+      <button class="px-3 py-1.5 rounded bg-slate-100" onclick="E('k2MonthDlg').close()">Avbryt</button>
+      <button id="k2MonthSend" class="px-3 py-1.5 rounded bg-blue-600 text-white">Send forespørsel</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Modal: Ukentlig forespørsel -->
+<dialog id="k2WeekDlg" class="rounded-xl w-full max-w-md p-0">
+  <div class="p-5 border-b">
+    <div class="text-lg font-semibold">Ikke i produksjon – forespørsel</div>
+  </div>
+  <div class="p-5 space-y-3">
+    <div id="k2WeekInfo" class="text-sm"></div>
+    <label class="block">
+      <span class="text-sm text-slate-600">Dato fra</span>
+      <input id="k2WeekFrom" type="date" class="mt-1 w-full border rounded px-2 py-1"/>
+    </label>
+    <label class="block">
+      <span class="text-sm text-slate-600">Dato til</span>
+      <input id="k2WeekTo" type="date" class="mt-1 w-full border rounded px-2 py-1"/>
+    </label>
+    <label class="block">
+      <span class="text-sm text-slate-600">Signatur</span>
+      <input id="k2WeekSign" class="mt-1 w-full border rounded px-2 py-1" placeholder="Ditt navn"/>
+    </label>
+    <div class="flex justify-end gap-2 pt-2">
+      <button class="px-3 py-1.5 rounded bg-slate-100" onclick="E('k2WeekDlg').close()">Avbryt</button>
+      <button id="k2WeekSend" class="px-3 py-1.5 rounded bg-blue-600 text-white">Send forespørsel</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+
+
+/* ===== Persistens ===== */
+const STORE_SAMPLES='data/samples.json';
+const STORE_STRUCT='data/avdelinger.json';
+const STORE_FDV='data/fdv.json';
+const STORE_SETTINGS='data/settings.json';
+
+const STORE_RECEIPTS='labsys_receipts_v2';
+const STORE_RECEIPT_SEQ='labsys_receipt_seq_v2';
+const STORE_FNSEQ='labsys_fn_counter_v2';
+const STORE_K2_OVR='k2_overrides_v2';
+const STORE_K2_REQ='k2_requests_v2';
+
+function ensureFeedbackIds() {
+  const fb = getFeedback();
+  let maxId = fb.reduce((max, f) => Math.max(max, Number(f.id) || 0), 0);
+  fb.forEach((f, i) => {
+    if (!f.id) {
+      maxId++;
+      f.id = maxId;
+    }
+  });
+  setFeedback(fb);
+}
+
+function loadJSON(key, fallback = []) {
+  try {
+    const s = localStorage.getItem(key);
+    return s ? JSON.parse(s) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function saveJSON(key,val){ localStorage.setItem(key, JSON.stringify(val)); }
+
+let samples = loadJSON(STORE_SAMPLES) || [];
+let STRUCT  = loadJSON('data/avdelinger.json', {departments: [], fractions: {}, provetakere: []})
+let FDV     = loadJSON(STORE_FDV) || {};
+let SETTINGS= loadJSON(STORE_SETTINGS) || {};
+let RECEIPTS= loadJSON(STORE_RECEIPTS) || [];
+let FNSEQ   = Number(localStorage.getItem(STORE_FNSEQ)||'0');
+let CUR_RECEIPT = null;
+
+/* ===== Utils ===== */
+const PAN = 'PAN';
+const E = (id)=>document.getElementById(id);
+function firstFillRegister() {
+    // Eksisterende...
+    const opts = STRUCT.provetakere.map(pt => `<option value="${pt}">${pt}</option>`).join('');
+    document.getElementById('takenBy').innerHTML = opts;
+}
+
+function getCurrentNextFolge() {
+  const next = parseInt(localStorage.getItem('nextSampleNumber') || '1', 10);
+  return 'a' + next; // Vis uten å inkrementere
+}
+function getNextReceiptId(maxRetries = 5) {
+  let retries = 0;
+  while (retries < maxRetries) {
+    try {
+      // Sjekk og sett lock for å unngå race conditions
+      if (localStorage.getItem('receiptIdLock')) {
+        retries++;
+        const delay = Math.random() * 100 + 50; // 50-150ms
+        setTimeout(() => {}, delay);
+        continue;
+      }
+      localStorage.setItem('receiptIdLock', 'locked'); // Sett lock
+
+      // Hent current teller (starter på 1 hvis ikke satt)
+      let next = parseInt(localStorage.getItem('nextReceiptNumber') || '1', 10);
+      if (isNaN(next)) {
+        throw new Error('Invalid nextReceiptNumber in localStorage');
+      }
+
+      const rid = 'r' + next; // Generer ID: 'r1', 'r2', osv.
+
+      // Last kvitteringer og sjekk for duplikat (ekstra sikkerhet)
+      const receipts = loadJSON('data/receipts.json', []); // Bruk din loadJSON
+      if (receipts.some(r => r.id === rid)) {
+        // Duplikat – inkrementer og retry
+        next++;
+        localStorage.setItem('nextReceiptNumber', next.toString());
+        retries++;
+        continue;
+      }
+
+      // Inkrementer og lagre
+      next++;
+      localStorage.setItem('nextReceiptNumber', next.toString());
+
+      // Fjern lock
+      localStorage.removeItem('receiptIdLock');
+      return rid; // Returner det unike ID-et
+    } catch (error) {
+      console.error('Error generating receipt ID:', error);
+      localStorage.removeItem('receiptIdLock'); // Fjern lock ved feil
+      retries++;
+    }
+  }
+  throw new Error('Failed to generate unique receipt ID after max retries');
+}
+function renderFeedbackActive() {
+    ensureFeedbackIds();
+  const wrap = document.getElementById('feedbackList');
+  const arr = getFeedback().filter(f => !f.closed).sort((a,b)=>(b.id||0)-(a.id||0));
+
+  wrap.innerHTML = arr.map(f=>{
+    const name = feedbackName(f);
+    const file = `${cleanFile(name)}.pdf`;
+    return `
+      <div class="border rounded p-4 bg-white">
+        <div class="font-semibold">${name}</div>  <!-- 👈 header = samme som PDF-navn -->
+        <div class="text-sm text-slate-500">${avd3(f.department)} • ${clean(f.varestatus)} • ${clean(f.fraction)} • ${clean(f.dateTaken)}</div>
+        <p class="mt-2">${clean(f.comment)||'Ingen kommentar'}</p>
+        ${f.pdfData ? `<div class="mt-1"><a href="${f.pdfData}" download="${file}" class="text-blue-600">Last ned PDF (${file})</a></div>` : ''}
+
+        <!-- Lukk avvik (kan være tomt tiltak) -->
+        <div class="mt-3">
+          <label class="block text-sm text-slate-600 mb-1">Tiltak / kommentar (valgfritt)</label>
+          <textarea class="border rounded px-2 py-1 w-full text-sm" rows="2" data-close-note="${f.id}"></textarea>
+          <div class="mt-2 flex justify-end">
+            <button class="bg-green-600 text-white px-3 py-1.5 rounded text-sm" data-close="${f.id}">Lukk avvik</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('') || '<p class="text-slate-500">Ingen aktive tilbakemeldinger.</p>';
+
+  // koble "Lukk avvik" – alltid lov å lukke (note kan være tom)
+wrap.querySelectorAll('[data-close]').forEach(btn => {
+  btn.onclick = () => {
+    const attr = btn.getAttribute('data-close');
+    const id = Number(attr);
+    console.log('Lukker feedback med id:', id, ' (attr:', attr, ')');  // Logg for debug
+    const noteEl = wrap.querySelector(`[data-close-note="${attr}"]`);  // Bruk attr for å matche string hvis id=0
+    const note = (noteEl?.value || '').trim();
+    const all = getFeedback();
+    const i = all.findIndex(x => Number(x.id) === id);
+    if (i >= 0) {
+      all[i].closed = true;
+      all[i].closureNote = note || null;
+      all[i].closureDate = new Date().toISOString().slice(0, 10);
+      setFeedback(all);
+      renderFeedbackActive();
+    } else {
+      console.error('Fant ikke feedback med id:', id);  // Logg feil
+    }
+  };
+});
+}
+
+
+function percentPassing(s){
+  if (typeof window.percentPassing === 'function') return window.percentPassing(s);
+  // fallback om hovedfunksjon mangler
+  const sieves=(s.sieves||[]).filter(v=>v!==0.063).sort((a,b)=>b-a);
+  return sieves.map(sv=>({sieve:sv, pct:undefined}));
+}
+function initialMass(s){
+  if (typeof window.initialMass === 'function') return window.initialMass(s);
+  return null;
+}
+function sieveLoss(s){
+  if (typeof window.sieveLoss === 'function') return window.sieveLoss(s);
+  return 0;
+}
+function weightFor(s, sieve){
+  if (typeof window.weightFor === 'function') return window.weightFor(s, sieve);
+  return 0;
+}
+function highlight(el){
+  document.querySelectorAll('.is-active').forEach(n=>n.classList.remove('is-active'));
+  if(el) el.classList.add('is-active');
+}
+document.addEventListener('click',(e)=>{
+  const t=e.target.closest('.frac-tile, [data-pdf], .k2-cell, .tab, [data-frac], .receipt-card, .kvitt-badge, #infoCsv, #exportAllReceipts');
+  if(t) highlight(t);
+});
+
+/* ===== Tabs ===== */
+const $tabs = Array.from(document.querySelectorAll('.tab[data-tab]'));
+function showSection(id){
+  $tabs.forEach(b=> b.classList.toggle('tab-active', b.dataset.tab===id));
+  ['welcome','tab-register','tab-feedback','tab-info','tab-calendar2','tab-receipts'].forEach(secId=>{
+    E(secId).classList.toggle('hidden', secId!==id && secId!=='welcome');
+  });
+  if(id!=="welcome") E('welcome').classList.add('hidden');
+
+  if(id==='tab-feedback') renderFeedbackActive();   // ← legg til denne linjen
+  if(id==='tab-receipts') renderReceipts();
+}
+$tabs.forEach(btn=>btn.addEventListener('click',()=>{ showSection(btn.dataset.tab); highlight(btn); }));
+
+/* ===== Følgenummer a1, a2, … (unik, ingen duplikater) ===== */
+function scanMaxFn(){
+  let max=FNSEQ;
+  samples.forEach(s=>{
+    const m = /^a(\d+)$/i.exec(s.folgenummer||'');
+    if(m) max = Math.max(max, Number(m[1]));
+  });
+  return max;
+}
+function nextFolgenummerStrict(){
+  let base = Math.max(FNSEQ, scanMaxFn());
+  const existing = new Set(
+    samples.map(s => (s.folgenummer||'').trim().toLowerCase()).filter(Boolean)
+  );
+  let n = base, fn;
+  do { n += 1; fn = 'a'+n; } while (existing.has(fn.toLowerCase()));
+  FNSEQ = n;
+  localStorage.setItem(STORE_FNSEQ, String(FNSEQ));
+  return fn;
+}
+
+/* ===== Registrer-skjema ===== */
+const reg = {
+  folgenummer:E('folgenummer'), dateTaken:E('dateTaken'), takenBy:E('takenBy'),
+  departmentSelect:E('departmentSelect'), externalCustomer:E('externalCustomer'),
+  fractionSelect:E('fractionSelect'), fractionInput:E('fractionInput'),
+  varestatus:E('varestatus'), commentInput:E('commentInput'),
+  form:document.getElementById('registerForm')
+};
+
+function fillProvetakerSelect() {
+  const STRUCT = loadJSON('data/avdelinger.json', {provetakere: []});
+  const sel = document.getElementById('takenBy');
+  sel.innerHTML = '<option value="">Velg prøvetaker</option>'; // Reset
+  STRUCT.provetakere.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p;
+    o.textContent = p;
+    sel.appendChild(o);
+  });
+  if (STRUCT.provetakere.length === 0) {
+    alert('Ingen prøvetakere opprettet i admin. Gå til main.html > Admin og legg til.');
+  }
+}
+
+function fillDept(select){
+  select.innerHTML = '';
+  select.add(new Option('', ''));
+  STRUCT.departments.forEach(d=> select.add(new Option(d,d)));
+}
+function fillFrac(select, dept){
+  select.innerHTML='';
+  const list=(STRUCT.fractions[dept]||[]);
+  list.forEach(f=> select.add(new Option(f,f)));
+  select.add(new Option('Annet','Annet'));
+}
+
+fillDept(reg.departmentSelect);
+reg.folgenummer.value = nextFolgenummerStrict();
+
+reg.departmentSelect.addEventListener('change',()=>{
+  const d=reg.departmentSelect.value;
+  const isExt=d==='Ekstern';
+  reg.externalCustomer.classList.toggle('hidden', !isExt);
+  reg.fractionSelect.classList.toggle('hidden', isExt);
+  reg.fractionInput.classList.toggle('hidden', !isExt);
+  if(!isExt && d) fillFrac(reg.fractionSelect,d);
+});
+
+const afterCreateDlg = E('afterCreateDlg');
+const afterCreateInfo = E('afterCreateInfo');
+const btnAnother = E('btnAnother');
+const btnReceipt = E('btnReceipt');
+
+function ensureCurrentReceipt() {
+  let R = loadJSON('data/current_receipt.json', {id: null, date: null, takenBy: null, samples: []});  // Add object fallback
+  if (!R || R.samples.length === 0) { // Opprett ny hvis ingen eller tom
+    try {
+      const rid = getNextReceiptId(); // Kall den robuste funksjonen inne i try
+      R = {
+        id: rid,
+        date: new Date().toISOString().slice(0, 10),
+        takenBy: null, // Sett senere
+        samples: []
+      };
+      saveJSON('data/current_receipt.json', R);
+    } catch (e) {
+      console.error('Feil ved opprettelse av kvittering:', e); // Logg feil til console
+      alert('Feil ved opprettelse av kvittering: ' + e.message); // Vis feilmelding til bruker
+      localStorage.removeItem('receiptIdLock'); // Slett lock hvis feil (sikkerhet)
+      return null; // Returner null hvis feil – håndter dette i kallende kode
+    }
+  }
+  CUR_RECEIPT = R; // Oppdater global variabel hvis du bruker det
+  return R;
+}
+function finalizeCurrentReceipt(auto=false){
+  if(CUR_RECEIPT && CUR_RECEIPT.samples.length){
+    RECEIPTS.push(CUR_RECEIPT);
+    saveJSON(STORE_RECEIPTS, RECEIPTS);
+    CUR_RECEIPT = null;
+    if(!auto) showSection('tab-receipts');
+  } else {
+    CUR_RECEIPT = null;
+  }
+}
+
+reg.form.addEventListener('submit', (e) => {
+  e.preventDefault();  // Prevent default FIRST to block submission
+
+  // Input validation before anything else
+  if (!reg.takenBy.value.trim()) {
+    alert('“Tatt ut av” må fylles ut.');
+    return;
+  }
+  const d = reg.departmentSelect.value;
+  const isExt = d === 'Ekstern';
+  let fr;
+  if (isExt) {
+    fr = reg.fractionInput.value.trim();
+    if (!fr) { alert('Skriv fraksjon for Ekstern.'); return; }
+  } else {
+    const sel = reg.fractionSelect.value;
+    if (!d) { alert('Velg avdeling.'); return; }
+    if (sel === 'Annet') {
+      fr = prompt('Skriv inn fraksjon:', '');
+      if (!fr) { alert('Fraksjon mangler.'); return; }
+    } else {
+      fr = sel || '';
+      if (!fr) { alert('Velg fraksjon.'); return; }
+    }
+  }
+
+  // Now handle receipt after validation
+  const R = ensureCurrentReceipt();
+  if (!R) {
+    alert('Kunne ikke legge til i kvittering. Prøv igjen.');
+    return;  // Stop if receipt fails
+  }
+
+  // Proceed with sample creation
+  const folge = getNextSampleNumber();
+  const sample = {
+    id: 's_' + Date.now(),
+    folgenummer: folge,
+    dateTaken: reg.dateTaken.value || new Date().toISOString().slice(0, 10),
+    department: d || '',
+    customerName: isExt ? (reg.externalCustomer.value.trim() || '') : undefined,
+    itemNumber: fr,
+    varestatus: reg.varestatus.value,
+    comment: reg.commentInput.value.trim(),
+    provetaker: reg.takenBy.value.trim(),
+    analyses: [], sieveLog: [],
+    sieves: [0.063, 0.125, 0.25, 0.5, 1, 2, 4, 8],
+  };
+  samples.push(sample);
+  saveJSON(STORE_SAMPLES, samples);
+
+  // Add to receipt
+  if (!R.takenBy) R.takenBy = reg.takenBy.value.trim();
+  R.samples.push(sample);
+
+  // Update popup and UI
+  afterCreateInfo.innerHTML = `
+    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+      <div><b>Følgenummer:</b> ${sample.folgenummer}</div>
+      <div><b>Avdeling:</b> ${sample.department||'-'}</div>
+      <div><b>Fraksjon:</b> ${sample.itemNumber}</div>
+      <div><b>Varestatus:</b> ${sample.varestatus}</div>
+      <div><b>Tatt ut av:</b> ${R.takenBy}</div>
+      <div><b>Dato:</b> ${sample.dateTaken}</div>
+    </div>
+    <div class="text-xs text-slate-500">Løpende kvittering: #${R.id} – ${R.date} – ${R.takenBy}</div>`;
+  afterCreateDlg.showModal();
+
+  // Finally, update folgenummer input for next use (without incrementing again)
+  reg.folgenummer.value = getCurrentNextFolge();
+});
+
+btnAnother.addEventListener('click',()=>{
+  reg.fractionInput.value='';
+  reg.fractionSelect.value='';
+  reg.folgenummer.value = getCurrentNextFolge();  // Erstatt med dette for å vise neste statisk uten inkrement
+  afterCreateDlg.close();
+});
+
+btnReceipt.addEventListener('click',()=>{
+  finalizeCurrentReceipt(false);
+  afterCreateDlg.close();
+});
+
+window.addEventListener('beforeunload',()=>{
+  finalizeCurrentReceipt(true);
+});
+
+/* ===== Tilbakemeldinger (placeholder) ===== */
+E('feedbackList').innerHTML='<p class="text-slate-500">Ingen tilbakemeldinger enda.</p>';
+
+/* ===== Prøveinformasjon + CSV ===== */
+const info = {
+  dept:E('infoDept'), status:E('infoStatus'), frac:E('infoFrac'),
+  from:E('infoFrom'), to:E('infoTo'), apply:E('infoApply'),
+  csv:E('infoCsv'),
+  sort:E('infoSort'),
+  tiles:E('fracTiles'), stats:E('infoStats')
+};
+function fillDeptInfo(){
+  info.dept.innerHTML=''; info.dept.add(new Option('Alle avdelinger',''));
+  (STRUCT.departments||[]).filter(d=>d!=='Ekstern').forEach(d=> info.dept.add(new Option(d,d)));
+  info.dept.value='';
+}
+function fillFracInfo(){
+  info.frac.innerHTML='';
+  const dept=info.dept.value;
+  const list= dept? (STRUCT.fractions[dept]||[]) : Array.from(new Set(Object.values(STRUCT.fractions||{}).flat()));
+  info.frac.add(new Option('Alle fraksjoner',''));
+  list.forEach(f=> info.frac.add(new Option(f,f)));
+  info.frac.value='';
+}
+fillDeptInfo(); fillFracInfo();
+info.dept.addEventListener('change', fillFracInfo);
+
+function inRange(d,from,to){
+  if(!d) return true;
+  const t=new Date(d).getTime();
+  if(from){ const a=new Date(from).getTime(); if(t<a) return false; }
+  if(to){ const b=new Date(to).getTime(); if(t>b) return false; }
+  return true;
+}
+function filterSamples(){
+  const dept=info.dept.value, status=info.status.value, frac=info.frac.value, from=info.from.value, to=info.to.value;
+  return samples.filter(s=>
+    ((!dept || s.department===dept) &&
+     (!status || s.varestatus===status) &&
+     (!frac || s.itemNumber===frac) &&
+     inRange(s.dateTaken, from, to)));
+}
+function sortSamples(list){
+  const v = info.sort?.value || '';
+  const by = (key, dir=1)=> (a,b)=>{
+    const av = (a[key] ?? '').toString().toLowerCase();
+    const bv = (b[key] ?? '').toString().toLowerCase();
+    if (av < bv) return -1*dir;
+    if (av > bv) return  1*dir;
+    return 0;
+  };
+  const byDate = (dir=1)=> (a,b)=>{
+    const at = a.dateTaken ? new Date(a.dateTaken).getTime() : 0;
+    const bt = b.dateTaken ? new Date(b.dateTaken).getTime() : 0;
+    return (at-bt)*dir;
+  };
+  const byFn = (dir=1)=> (a,b)=>{
+    const an = Number(/^a(\d+)$/i.exec(a.folgenummer||'')?.[1]||0);
+    const bn = Number(/^a(\d+)$/i.exec(b.folgenummer||'')?.[1]||0);
+    return (an-bn)*dir;
+  };
+  const L = [...list];
+  if (v==='dateTaken_asc')   return L.sort(byDate(1));
+  if (v==='dateTaken_desc')  return L.sort(byDate(-1));
+  if (v==='folgenummer_asc') return L.sort(byFn(1));
+  if (v==='folgenummer_desc')return L.sort(byFn(-1));
+  if (v==='takenBy_asc')     return L.sort(by('takenBy', 1));
+  if (v==='takenBy_desc')    return L.sort(by('takenBy', -1));
+  return L;
+}
+function statCounts(list){
+  const total=list.length;
+  const notAnal=list.filter(s=> (s.sieveLog?.length||0)===0 && (s.analyses?.length||0)===0).length;
+  const analyzed=total-notAnal;
+  const approved=list.filter(s=> (s.sieveLog?.length||0)>0 ).length;
+  const deviated=Math.max(0, analyzed-approved);
+  const devPct= analyzed? Math.round((deviated/analyzed)*100):0;
+  const avgDays= total? Math.round(list.reduce((sum,s)=>{
+    const days = s.dateTaken? ((Date.now()-new Date(s.dateTaken))/86400000):0;
+    return sum + Math.max(0,Math.floor(days));
+  },0)/total):0;
+  return {total,notAnal,analyzed,approved,deviated,devPct,avgDays};
+}
+function statBadge(label, value){
+  return `<div class="bg-white border border-slate-200 rounded-2xl p-3 text-center">
+    <div class="text-xs text-slate-500">${label}</div>
+    <div class="text-xl font-bold">${value}</div></div>`;
+}
+function renderInfo(){
+  const list=sortSamples( filterSamples() );
+  const c=statCounts(list);
+  info.stats.innerHTML=[
+    statBadge('Antall prøver', c.total),
+    statBadge('Ikke ferdig analysert', c.notAnal),
+    statBadge('Ferdig analysert', c.analyzed),
+    statBadge('Prøver godkjent', c.approved),
+    statBadge('Prøver avvik', c.deviated),
+    statBadge('Avviksprosent', c.devPct+' %'),
+    statBadge('Antall dager før rapportering', c.avgDays)
+  ].join('');
+
+  const dept=info.dept.value;
+  const fracs = dept? (STRUCT.fractions[dept]||[]) : Array.from(new Set(Object.values(STRUCT.fractions||{}).flat()));
+  info.tiles.innerHTML='';
+  fracs.forEach(fr=>{
+    const l=list.filter(s=>s.itemNumber===fr);
+    const cc=statCounts(l);
+    const tile=document.createElement('button');
+    tile.className='frac-tile text-left';
+    tile.innerHTML=`
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="text-xs text-slate-500">Fraksjon</div>
+          <div class="font-semibold">${fr}</div>
+        </div>
+        <div class="text-right">
+          <div class="text-xs">Analysert: <b>${cc.analyzed}</b></div>
+          <div class="text-xs">Avvik: <b>${cc.deviated}</b> (${cc.devPct} %)</div>
+        </div>
+      </div>`;
+    tile.addEventListener('click',()=>openFracDialog(fr, l));
+    info.tiles.appendChild(tile);
+  });
+}
+info.apply.addEventListener('click', renderInfo);
+info.sort.addEventListener('change', renderInfo);
+
+/* CSV-eksport av filter-resultat (inkl. prøvetaker, sikter brukt og % passing) */
+info.csv.addEventListener('click', ()=>{
+  const list = sortSamples( filterSamples() );
+
+  // Samle alle siktediametre fra både percentPassing(s) og s.sieves
+  const allSievesSet = new Set();
+  list.forEach(s=>{
+    try {
+      (percentPassing(s) || []).forEach(x=>{
+        if (x && typeof x.sieve !== 'undefined') allSievesSet.add(Number(x.sieve));
+      });
+    } catch {}
+    if (Array.isArray(s.sieves)) {
+      s.sieves.forEach(mm=>{
+        if (typeof mm !== 'undefined' && mm !== 0.063) allSievesSet.add(Number(mm));
+      });
+    }
+  });
+  const allSieves = Array.from(allSievesSet).sort((a,b)=>Number(b)-Number(a));
+
+  const baseCols = ['følgenummer','dato','avdeling','fraksjon','varestatus','kommentar','prøvetaker','godkjent','sikter_brukt'];
+  const sieveCols = allSieves.map(sv => `% ${sv} mm`);
+  const cols = baseCols.concat(sieveCols);
+
+  const esc = (v)=> `"${String(v??'').replace(/"/g,'""')}"`;
+  const rows = [ cols.join(';') ];
+
+  list.forEach(s=>{
+    // godkjent?
+    let approved = '';
+    try {
+      const chk = (typeof window.checkOverallApproval==='function') ? window.checkOverallApproval(s) : { ok: true };
+      approved = chk && chk.ok ? 'Ja' : 'Nei';
+    } catch { approved = ''; }
+
+    // map av % passing
+    const pctMap = new Map();
+    try {
+      (percentPassing(s) || []).forEach(x=>{
+        if (x && typeof x.sieve !== 'undefined' && typeof x.pct !== 'undefined') {
+          pctMap.set(Number(x.sieve), Math.round(Number(x.pct)*10)/10);
+        }
+      });
+    } catch {}
+
+    const usedSieves = Array.isArray(s.sieves)
+      ? s.sieves.filter(mm=>mm!==0.063).map(Number).sort((a,b)=>b-a).join(', ')
+      : '';
+
+    const baseVals = [
+      s.folgenummer,
+      s.dateTaken,
+      s.department,
+      s.itemNumber,
+      s.varestatus,
+      s.comment,
+      s.takenBy || '',
+      approved,
+      usedSieves
+    ];
+    const sieveVals = allSieves.map(sv => pctMap.has(Number(sv)) ? pctMap.get(Number(sv)) : '');
+
+    rows.push( baseVals.concat(sieveVals).map(esc).join(';') );
+  });
+
+  const blob = new Blob([rows.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `proveinformasjon_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+});
+
+/* ===== Fraksjonsdialog + PDF ===== */
+const fracDialog=E('fracDialog');
+function openFracDialog(frac, list){
+  E('dlgFracTitle').textContent=frac;
+  const c=statCounts(list);
+  E('dlgStats').innerHTML=[
+    statBadge('Ikke ferdig analysert', c.notAnal),
+    statBadge('Ferdig analysert', c.analyzed),
+    statBadge('Prøver godkjent', c.approved),
+    statBadge('Prøver avvik', c.deviated),
+    statBadge('Avviksprosent', c.devPct+' %'),
+    statBadge('Antall dager før rapportering', c.avgDays)
+  ].join('');
+
+  const wrap=E('dlgSamples');
+  wrap.innerHTML='';
+  const sorted=[...list].sort((a,b)=> (a.folgenummer||'').localeCompare(b.folgenummer||''));
+  sorted.forEach(s=>{
+    const ok=(s.sieveLog?.length||0)>0;
+    const row=document.createElement('div');
+    row.className='flex items-center justify-between border rounded-lg p-2';
+    row.innerHTML=`
+      <label class="flex items-center gap-2">
+        <input type="checkbox" class="cmpbox" data-id="${s.id}">
+        <span>
+          <span class="font-medium">${s.folgenummer||'(uten nr)'} – ${s.department||'-'} – ${s.itemNumber}</span>
+          <div class="text-xs text-slate-500">${s.dateTaken||''}</div>
+        </span>
+      </label>
+      <div class="flex items-center gap-3">
+        <span class="status-dot ${ok? 'bg-green-500':'bg-red-500'}"></span>
+        <button class="px-3 py-1 rounded bg-slate-100 hover:bg-slate-200" data-pdf="${s.id}">PDF</button>
+      </div>`;
+    row.querySelector('[data-pdf]').addEventListener('click',()=>generateSingleReportPdf_compat(s));
+    wrap.appendChild(row);
+  });
+
+  fracDialog.showModal();
+  function updateCmpState(){
+    const ids=[...fracDialog.querySelectorAll('.cmpbox:checked')].map(b=>b.getAttribute('data-id'));
+    const valid = (ids.length === 1) || (ids.length >= 2 && ids.length <= 4);
+    E('cmpDownload').disabled = !valid;
+    E('cmpDownload').onclick = ()=>{
+      const chosen = ids.map(id => sorted.find(s => s.id===id)).filter(Boolean);
+      if (chosen.length === 1) generateSingleReportPdf_compat(chosen[0]);
+      else if (chosen.length >= 2) generateCompareReportPdf_compat(chosen);
+    };
+  }
+  updateCmpState();
+  wrap.addEventListener('change', updateCmpState);
+}
+
+/* === PDF – kompat med script.js === */
+function generateSingleReportPdf_compat(s){
+  const fdvRef = (FDV[s.department]||{})[s.itemNumber] || {};
+  const { jsPDF }=window.jspdf;
+  const doc=new jsPDF({unit:'pt',format:'a4'});
+  const m=36; let y=m;
+
+  const pan = weightFor(s, PAN) || 0;
+  const initial = initialMass(s);
+  const loss = sieveLoss(s);
+  const pctResults = percentPassing(s);
+  const approval = (typeof window.checkOverallApproval==='function') ? window.checkOverallApproval(s) : {ok:true, reason:''};
+
+  const imgData = SETTINGS?.logoDataURL;
+  const renderBody = ()=>{
+    if (typeof window.generateReportContent === 'function') {
+      window.generateReportContent(doc, s, fdvRef, PAN, pctResults, approval, m, y, false);
+    } else {
+      // fallback
+      doc.setFont('helvetica','bold'); doc.setFontSize(16);
+      doc.text('PRØVERAPPORT', m, y); y+=20;
+      doc.setFont('helvetica','normal'); doc.setFontSize(10);
+      doc.text(`Følgenummer: ${s.folgenummer||'-'}`, m, y); y+=14;
+      doc.text(`Avdeling: ${s.department||'-'}`, m, y); y+=14;
+      doc.text(`Fraksjon: ${s.itemNumber||'-'}`, m, y); y+=14;
+      const date = s.dateTaken||'-'; doc.text(`Dato tatt ut: ${date}`, m, y); y+=20;
+      (pctResults||[]).forEach(p=>{ 
+        const v = (typeof p.pct==='number') ? (Math.round(p.pct*10)/10) : '';
+        doc.text(`${p.sieve} mm: ${v}%`, m, y); y+=12; 
+      });
+    }
+    doc.save(`${s.folgenummer||'prove'}-${s.itemNumber||''}.pdf`);
+  };
+
+  if (imgData) {
+    const tempImg = new Image();
+    tempImg.onload = function() {
+      const maxLogoHeight = 75, maxLogoWidth = 1000;
+      const ratio = tempImg.width / tempImg.height;
+      let h = maxLogoHeight, w = h * ratio;
+      if (w>maxLogoWidth){ w = maxLogoWidth; h = maxLogoWidth/ratio; }
+      doc.addImage(imgData, 'PNG', m, y, w, h);
+      y += h + 10; y = Math.max(y, 80);
+      renderBody();
+    };
+    tempImg.onerror = renderBody;
+    tempImg.src = imgData;
+  } else {
+    renderBody();
+  }
+}
+
+function generateCompareReportPdf_compat(list){
+  const dept = list[0]?.department || '';
+  const frac = list[0]?.itemNumber || '';
+  const date = new Date().toISOString().slice(0,10);
+  if (typeof window.generateHorizontalComparePdf === 'function') {
+    window.generateHorizontalComparePdf(list, dept, frac, date, false);
+  } else {
+    const { jsPDF }=window.jspdf;
+    const doc=new jsPDF({orientation:'landscape', unit:'pt', format:'a4'});
+    const m=36; let y=m;
+    doc.setFont('helvetica','bold'); doc.setFontSize(16);
+    doc.text('SAMMENLIGNINGS-RAPPORT', m, y); y+=20;
+    doc.setFont('helvetica','normal'); doc.setFontSize(12);
+    doc.text(`Avdeling: ${dept}`, m, y); y+=16;
+    doc.text(`Fraksjon: ${frac}`, m, y); y+=16;
+    doc.text(`Dato: ${date}`, m, y); y+=20;
+    list.forEach((s,i)=>{ doc.text(`${i+1}. ${s.folgenummer||'-'}`, m, y); y+=14; });
+    doc.save(`sammenligning - ${dept} - ${frac} - ${date}.pdf`);
+  }
+}
+
+/* ===== Kalender2 ===== */
+let k2Mode='month';
+const k2Tabs=Array.from(document.querySelectorAll('[data-k2]'));
+k2Tabs.forEach(b=> b.addEventListener('click',()=>{
+  k2Mode=b.dataset.k2;
+  k2Tabs.forEach(x=>x.classList.toggle('tab-active', x===b));
+  renderK2();
+  highlight(b);
+}));
+
+const k2DeptRow=E('k2DeptRow');
+const k2Board=E('k2Board');
+const k2Popover=E('k2Popover');
+
+function renderDeptPills(){
+  k2DeptRow.innerHTML='';
+  const depts=(STRUCT.departments||[]).filter(d=>d!=='Ekstern');
+  depts.forEach((d,i)=>{
+    const btn=document.createElement('button');
+    btn.className='px-4 py-2 rounded-full border border-slate-200 bg-white hover:shadow';
+    btn.textContent=d; btn.dataset.dept=d;
+    if(i===0) btn.classList.add('ring-2','ring-blue-500','is-active');
+    btn.addEventListener('click',()=>{
+      k2DeptRow.querySelectorAll('button').forEach(x=>x.classList.remove('ring-2','ring-blue-500','is-active'));
+      btn.classList.add('ring-2','ring-blue-500','is-active');
+      renderK2(d);
+      highlight(btn);
+    });
+    k2DeptRow.appendChild(btn);
+  });
+}
+function loadOvr(){ return loadJSON(STORE_K2_OVR)||{}; }
+function saveOvr(v){ saveJSON(STORE_K2_OVR, v); }
+function loadReq(){ return loadJSON(STORE_K2_REQ)||{}; }
+function saveReq(v){ saveJSON(STORE_K2_REQ, v); }
+
+function withinRange(d,from,to){
+  const t=new Date(d).getTime();
+  return (!from || t>=new Date(from).getTime()) && (!to || t<=new Date(to).getTime());
+}
+function sameMonth(d,y,m){ if(!d) return false; const dt=new Date(d); return dt.getFullYear()===y && (dt.getMonth()+1)===m; }
+function isGreen(dept, fr, ov, rq){
+  const now=new Date();
+  const keyBase = `${dept}|${fr}`;
+  if(k2Mode==='month'){
+    const ym = `${now.getFullYear()}-${now.getMonth()+1}`;
+    if(ov[`${keyBase}|month|${ym}`]==='green') return true;
+    if(ov[`${keyBase}|month|${ym}`]==='red') return false;
+  } else {
+    const todayISO = new Date().toISOString().slice(0,10);
+    const weekly = rq[`${keyBase}|week`]||[];
+    if(weekly.some(r => withinRange(todayISO, r.from, r.to))) return true;
+  }
+  if(k2Mode==='month'){
+    const y=now.getFullYear(), m=now.getMonth()+1;
+    return samples.some(s=> s.department===dept && s.itemNumber===fr &&
+      s.varestatus==='Lager' && sameMonth(s.dateTaken,y,m));
+  } else {
+    const start = new Date(now); start.setDate(start.getDate() - ((start.getDay()+6)%7));
+    const end = new Date(start); end.setDate(start.getDate()+6);
+    return samples.some(s=> s.department===dept && s.itemNumber===fr &&
+      s.varestatus==='Produksjonskontroll' &&
+      withinRange(s.dateTaken, start.toISOString().slice(0,10), end.toISOString().slice(0,10)));
+  }
+}
+
+function renderK2(forceDept){
+  const dept = forceDept || (k2DeptRow.querySelector('button')?.dataset.dept) || (STRUCT.departments||[]).find(d=>d!=='Ekstern');
+  const fracs=(STRUCT.fractions||{})[dept]||[];
+  k2Board.innerHTML='';
+  const grid=document.createElement('div');
+  grid.className='grid gap-2 md:grid-cols-3';
+
+  const ov=loadOvr();
+  const rq=loadReq();
+  fracs.forEach(fr=>{
+    const cell=document.createElement('div');
+    const green=isGreen(dept, fr, ov, rq);
+    cell.className='k2-cell ' + (green? 'k2-green':'k2-red');
+
+    const hist = (rq[`${dept}|${fr}|week`] || []).concat(rq[`${dept}|${fr}|month`] || []);
+    cell.innerHTML=`
+      <div class="font-semibold">${dept}</div>
+      <div class="text-sm font-extrabold ${green? 'text-green-700':'text-red-700'}">
+        <button class="underline decoration-dotted" data-frac="${fr}">${fr}</button>
+      </div>
+      <div class="mt-1">
+        ${hist.slice(-3).map(h=>`<span class="kvitt-badge inline-block text-[10px] bg-white border border-slate-200 rounded px-2 py-0.5 mr-1 mb-1">${h.type} • ${h.created}${h.to?('→'+h.to):''}</span>`).join('')}
+      </div>`;
+    const btn=cell.querySelector('[data-frac]');
+    btn.addEventListener('click',(ev)=> openK2Popover(ev, dept, fr));
+    grid.appendChild(cell);
+  });
+  k2Board.appendChild(grid);
+}
+
+function openK2Popover(ev, dept, fr){
+  k2Popover.innerHTML='';
+  const wrap=document.createElement('div');
+  wrap.innerHTML = (k2Mode==='month')
+    ? `<button data-act="month-notinstock">Ikke på lager (signér & send)</button>`
+    : `<button data-act="week-noprod">Ikke i produksjon (periode)</button>`;
+
+  const rq = loadReq();
+  const monthHist = rq[`${dept}|${fr}|month`]||[];
+  const weekHist = rq[`${dept}|${fr}|week`]||[];
+  const histBox = document.createElement('div');
+  histBox.className='border-t border-slate-200';
+  histBox.innerHTML = `
+    <div class="p-2 text-xs text-slate-500">Kvitteringer for ${dept} / ${fr}</div>
+    <div class="p-2 max-h-48 overflow-auto">
+      ${[...monthHist, ...weekHist].slice().reverse().map(h=>`
+        <div class="text-xs border border-slate-200 rounded mb-1 px-2 py-1 bg-slate-50">
+          <div><b>${h.type}</b> – ${h.created}${h.to? ` → ${h.to}`:''}</div>
+          ${h.sign? `<div>Sign: ${h.sign}</div>`:''}
+        </div>`).join('') || '<div class="p-2 text-xs text-slate-400">Ingen forespørsler ennå.</div>'}
+      <button id="reqPdf" class="mt-2 bg-slate-700 text-white px-2 py-1 rounded text-xs">Last ned forespørsler (PDF)</button>
+    </div>`;
+  k2Popover.appendChild(wrap);
+  k2Popover.appendChild(histBox);
+
+  const rect=ev.target.getBoundingClientRect();
+  k2Popover.style.left = (rect.left + window.scrollX) + 'px';
+  k2Popover.style.top  = (rect.bottom + window.scrollY + 6) + 'px';
+  k2Popover.classList.remove('hidden');
+
+  const close = (e)=>{
+    if(!e.target.closest('#k2Popover') && !e.target.closest('[data-frac]')) {
+      k2Popover.classList.add('hidden');
+      document.removeEventListener('click', close, true);
+    }
+  };
+  setTimeout(()=>document.addEventListener('click', close, true), 0);
+
+  const actMonth = k2Popover.querySelector('[data-act="month-notinstock"]');
+  const actWeek  = k2Popover.querySelector('[data-act="week-noprod"]');
+  if(actMonth) actMonth.onclick = ()=>{
+    E('k2MonthInfo').textContent = `${dept} / ${fr} – denne måneden`;
+    E('k2MonthSign').value='';
+    E('k2MonthDlg').showModal();
+    k2Popover.classList.add('hidden');
+    E('k2MonthSend').onclick=()=>{
+      const sign=E('k2MonthSign').value.trim()||'-';
+      const ovr=loadOvr(); const req=loadReq();
+      const now=new Date(); const ym=`${now.getFullYear()}-${now.getMonth()+1}`;
+      ovr[`${dept}|${fr}|month|${ym}`]='green';
+      const created = new Date().toISOString().slice(0,10);
+      req[`${dept}|${fr}|month`] = (req[`${dept}|${fr}|month`]||[]).concat([{type:'Ikke på lager', created, sign}]);
+      saveOvr(ovr); saveReq(req);
+      E('k2MonthDlg').close();
+      renderK2(dept);
+    };
+  };
+  if(actWeek) actWeek.onclick = ()=>{
+    E('k2WeekInfo').textContent = `${dept} / ${fr} – velg periode`;
+    E('k2WeekFrom').value=''; E('k2WeekTo').value=''; E('k2WeekSign').value='';
+    E('k2WeekDlg').showModal();
+    k2Popover.classList.add('hidden');
+    E('k2WeekSend').onclick=()=>{
+      const from=E('k2WeekFrom').value, to=E('k2WeekTo').value, sign=E('k2WeekSign').value.trim()||'-';
+      if(!from || !to){ alert('Sett både Fra og Til.'); return; }
+      const req=loadReq();
+      const created = new Date().toISOString().slice(0,10);
+      req[`${dept}|${fr}|week`] = (req[`${dept}|${fr}|week`]||[]).concat([{type:'Ikke i produksjon', created, from, to, sign}]);
+      saveReq(req);
+      E('k2WeekDlg').close();
+      renderK2(dept);
+    };
+  }
+
+  k2Popover.querySelector('#reqPdf').onclick = ()=>{
+    const { jsPDF }=window.jspdf;
+    const doc = new jsPDF({unit:'pt',format:'a4'});
+    const m=36; let y=m;
+    doc.setFont('helvetica','bold'); doc.setFontSize(14);
+    doc.text(`Forespørsler – ${dept} / ${fr}`, m, y); y+=20;
+    doc.setFont('helvetica','normal'); doc.setFontSize(10);
+    const list = (loadReq()[`${dept}|${fr}|month`]||[]).concat(loadReq()[`${dept}|${fr}|week`]||[]);
+    if (!list.length){ doc.text('Ingen forespørsler.', m, y); }
+    list.forEach(r=>{
+      doc.text(`- ${r.type} • ${r.created}${r.from?(' fra '+r.from):''}${r.to?(' til '+r.to):''} • Sign: ${r.sign||'-'}`, m, y);
+      y+=14;
+      if (y>770){ doc.addPage(); y=m; }
+    });
+    doc.save(`foresporsler_${dept}_${fr}.pdf`);
+  };
+}
+
+/* ===== Kvitteringer (fane) + PDF ===== */
+const receiptsList=E('receiptsList');
+const exportAllReceiptsBtn=E('exportAllReceipts');
+
+function renderReceipts(){
+  receiptsList.innerHTML='';
+  if(CUR_RECEIPT && CUR_RECEIPT.samples.length){
+    receiptsList.appendChild(renderReceiptCard(CUR_RECEIPT, true));
+  }
+  RECEIPTS.slice().reverse().forEach(r=>{
+    receiptsList.appendChild(renderReceiptCard(r, false));
+  });
+}
+function renderReceiptCard(r, pending){
+  const card=document.createElement('div');
+  card.className='receipt-card border rounded-xl p-4 bg-white';
+  const title = `Kvittering #${r.id} – ${r.date} – ${r.takenBy||'-'}` + (pending? ' (pågår)':'');
+  card.innerHTML = `
+    <div class="flex items-center justify-between">
+      <div class="font-semibold">${title}</div>
+      <div class="flex gap-2">
+        ${pending? '<button class="px-3 py-1.5 rounded bg-blue-600 text-white" id="finishPending">Ferdigstill</button>':''}
+        <button class="px-3 py-1.5 rounded bg-slate-700 text-white" data-pdf>PDF</button>
+      </div>
+    </div>
+    <div class="mt-3 grid gap-2 md:grid-cols-2">
+      ${r.samples.map(s=>`
+        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+          <div class="text-sm"><b>${s.folgenummer}</b> – ${s.department||'-'} – ${s.itemNumber}</div>
+          <div class="text-xs text-slate-500">${s.varestatus} • ${s.dateTaken}</div>
+        </div>`).join('')}
+    </div>`;
+  if(pending) card.querySelector('#finishPending').onclick=()=> finalizeCurrentReceipt(false);
+  card.querySelector('[data-pdf]').onclick = ()=> exportReceiptPdf(r);
+  return card;
+}
+
+/* ---------- Tilbakemeldinger: helpers ---------- */
+const FB_KEY = 'data/feedback.json';
+function ensureFeedbackIds() {
+  const fb = getFeedback();
+  let maxId = fb.reduce((max, f) => Math.max(max, Number(f.id) || 0), 0);
+  fb.forEach((f, i) => {
+    if (!f.id) {
+      maxId++;
+      f.id = maxId;
+    }
+  });
+  setFeedback(fb);
+}
+
+function getFeedback(){ try{ const s=localStorage.getItem(FB_KEY); return s? JSON.parse(s):[]; }catch{ return []; } }
+function setFeedback(arr){ localStorage.setItem(FB_KEY, JSON.stringify(arr)); }
+
+const clean = s => (s||'').toString().trim();
+const cleanFile = s => clean(s).replace(/\s+/g,'_').replace(/[\/\\]/g,'_');
+const avd3 = s => clean(s).slice(0,3).toUpperCase();
+
+function feedbackName(f){
+  const folge = clean(f.folgenummer||'Ukjent');
+  const avd   = avd3(f.department||'Ukj');
+  const vs    = clean(f.varestatus||'Ukjent');
+  const frac  = clean(f.fraction||'UkjentFraksjon');
+  const dato  = clean(f.dateTaken||'UkjentDato');
+  return `${folge}-${avd}-${vs}-${frac}-${dato}`;
+}
+
+/* ---------- Aktive (ikke-lukkede) ---------- */
+function renderFeedbackActive() {
+    ensureFeedbackIds();
+  const list = document.getElementById('feedbackList');
+  const arr = getFeedback().filter(f => !f.closed).sort((a,b)=>(b.id||0)-(a.id||0));
+  list.innerHTML = arr.map(f=>{
+    const name = feedbackName(f);
+    const file = `${cleanFile(name)}.pdf`;
+    const dato = clean(f.dateTaken||'UkjentDato');
+    const avdc = avd3(f.department);
+    const vs = clean(f.varestatus);
+    const frac = clean(f.fraction);
+    return `
+      <div class="border rounded p-4 bg-white">
+        <div class="font-semibold">(${name})</div>
+        <div class="text-sm text-slate-500">${avdc} • ${vs} • ${frac} • ${dato}</div>
+        <p class="mt-2">${clean(f.comment)||'Ingen kommentar'}</p>
+        ${f.pdfData ? `<div class="mt-1">
+          <a href="${f.pdfData}" download="${file}" class="text-blue-600">Last ned PDF (${file})</a>
+        </div>` : ''}
+
+        <!-- lukk avvik -->
+        <div class="mt-3">
+          <label class="block text-sm text-slate-600 mb-1">Tiltak / kommentar for lukking</label>
+          <textarea class="border rounded px-2 py-1 w-full text-sm" rows="2" data-close-note="${f.id||''}" placeholder="Beskriv tiltaket..."></textarea>
+          <div class="mt-2 flex justify-end">
+            <button class="bg-green-600 text-white px-3 py-1.5 rounded text-sm" data-close="${f.id||''}">Lukk avvik</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('') || `<p class="text-slate-500">Ingen aktive tilbakemeldinger.</p>`;
+
+  // koble "Lukk avvik"
+  list.querySelectorAll('[data-close]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const id = Number(btn.getAttribute('data-close'));
+      const noteEl = list.querySelector(`[data-close-note="${id}"]`);
+      const note = (noteEl?.value || '').trim();
+      const all = getFeedback();
+      const idx = all.findIndex(x=>Number(x.id)===id);
+      if(idx>=0){
+        all[idx].closed = true;
+        all[idx].closureNote = note || null;
+        all[idx].closureDate = new Date().toISOString().slice(0,10);
+        setFeedback(all);
+        renderFeedbackActive();
+      }
+    });
+  });
+}
+
+/* ---------- Logg (lukkede) + filter ---------- */
+function getLogFiltered(o){
+  const {dept='', frac='', varestatus='', from='', to='', quick='50'} = o;
+  let data = getFeedback().filter(f=> f.closed);
+
+  // sort nyest først
+  data.sort((a,b)=>(b.id||0)-(a.id||0));
+
+  // hurtigfilter
+  if(quick==='50')  data = data.slice(0,50);
+  else if(quick==='100') data = data.slice(0,100);
+  else if(quick==='year'){
+    const d=new Date(); d.setFullYear(d.getFullYear()-1);
+    const cut = d.toISOString().slice(0,10);
+    data = data.filter(f => (f.dateTaken||'') >= cut);
+  }
+
+  // parametre
+  if(dept)      data = data.filter(f => (f.department||'') === dept);
+  if(frac)      data = data.filter(f => (f.fraction||'')   === frac);
+  if(varestatus)data = data.filter(f => (f.varestatus||'') === varestatus);
+  if(from)      data = data.filter(f => (f.dateTaken||'')  >= from);
+  if(to)        data = data.filter(f => (f.dateTaken||'')  <= to);
+
+  return data;
+}
+
+function renderFeedbackLog(o={}){
+  const list = E('feedbackLogList');
+  const arr = getLogFiltered(o);
+  list.innerHTML = arr.map(f=>{
+    const name = feedbackName(f);
+    const file = `${cleanFile(name)}.pdf`;
+    return `
+      <div class="border rounded p-3 bg-white">
+        <div class="font-semibold">${name}</div>
+        <div class="text-xs text-slate-500">Lukket: ${clean(f.closureDate)||'-'} ${f.closureNote ? '• Tiltak: '+clean(f.closureNote) : ''}</div>
+        ${f.pdfData ? `<a href="${f.pdfData}" download="${file}" class="text-blue-600 text-sm">Last ned PDF</a>` : ''}
+      </div>`;
+  }).join('') || '<p class="text-slate-500 text-sm">Ingen treff.</p>';
+}
+
+/* ---------- CSV fra Logg (respekterer gjeldende filter) ---------- */
+function exportLogCsv(currentOpts){
+  const rows = getLogFiltered(currentOpts);
+  const header = [
+    'Følgenummer','Avdeling(3)','Varestatus','Fraksjon','Dato tatt ut',
+    'Kommentar','Lukket dato','Tiltak','Visningsnavn','Filnavn'
+  ];
+  const esc = v => `"${String(v??'').replace(/"/g,'""')}"`;
+
+  const csvRows = [header.join(';')].concat(rows.map(f=>{
+    const folge = clean(f.folgenummer);
+    const avd   = avd3(f.department);
+    const vs    = clean(f.varestatus);
+    const frac  = clean(f.fraction);
+    const dato  = clean(f.dateTaken);
+    const comment = clean(f.comment||'');
+    const cdate   = clean(f.closureDate||'');
+    const cnote   = clean(f.closureNote||'');
+    const visningsnavn = `${folge} – ${dato}`;
+    const filnavn = `${cleanFile(feedbackName(f))}.pdf`;
+    return [folge,avd,vs,frac,dato,comment,cdate,cnote,visningsnavn,filnavn].map(esc).join(';');
+  }));
+
+  const blob = new Blob([csvRows.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `tilbakemeldinger_logg_${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- underfaner & filter wiring ---------- */
+const fbActiveTab = document.getElementById('fbActiveTab');
+const fbLogTab = document.getElementById('fbLogTab');
+const fbLogControls = document.getElementById('fbLogControls');
+const feedbackList = document.getElementById('feedbackList');
+const feedbackLog = document.getElementById('feedbackLog');
+
+function showFeedbackActive(){
+  fbActiveTab.classList.add('tab-active');
+  fbLogTab.classList.remove('tab-active');
+  fbLogControls.classList.add('hidden');
+  feedbackLog.classList.add('hidden');
+  feedbackList.classList.remove('hidden');
+  renderFeedbackActive();
+}
+function showFeedbackLog(){
+  fbLogTab.classList.add('tab-active');
+  fbActiveTab.classList.remove('tab-active');
+  fbLogControls.classList.remove('hidden');
+  feedbackList.classList.add('hidden');
+  feedbackLog.classList.remove('hidden');
+  // initial: siste 50
+  renderFeedbackLog({ quick: document.getElementById('logQuick').value || '50' });
+}
+
+fbActiveTab?.addEventListener('click', showFeedbackActive);
+fbLogTab?.addEventListener('click', showFeedbackLog);
+
+// fyll avdelinger i filteret (bruker STRUCT som allerede lastes i app.html)
+(function fillLogDept(){
+  const sel = document.getElementById('logDept');
+  if(!sel) return;
+  const STRUCT_LOCAL = loadJSON('data/avdelinger.json', {departments: [], fractions: {}, provetakere: []});
+  (STRUCT_LOCAL.departments || []).forEach(d=>{
+    const o=document.createElement('option'); o.value=d; o.textContent=d; sel.appendChild(o);
+  });
+})();
+
+document.getElementById('logApply')?.addEventListener('click', ()=>{
+  renderFeedbackLog({
+    dept: document.getElementById('logDept').value,
+    frac: document.getElementById('logFrac').value,
+    varestatus: document.getElementById('logVarestatus').value,
+    from: document.getElementById('logFrom').value,
+    to: document.getElementById('logTo').value,
+    quick: document.getElementById('logQuick').value || '50'
+  });
+});
+
+document.getElementById('logCsv')?.addEventListener('click', ()=>{
+  exportLogCsv({
+    dept: document.getElementById('logDept').value,
+    frac: document.getElementById('logFrac').value,
+    varestatus: document.getElementById('logVarestatus').value,
+    from: document.getElementById('logFrom').value,
+    to: document.getElementById('logTo').value,
+    quick: document.getElementById('logQuick').value || '50'
+  });
+});
+
+/* når hovedfanen "Tilbakemeldinger" åpnes, vis Aktive som default */
+function renderFeedback(){ showFeedbackActive(); }
+
+function fillLogFilters() {
+  const fb = getFeedback();  // bruk hele settet (både åpne og lukkede) for å tilby alle verdier
+  const uniq = a => [...new Set(a.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'no'));
+
+  const depts = uniq(fb.map(f=> f.department));
+  const fracs = uniq(fb.map(f=> f.fraction));
+  const vstats= uniq(fb.map(f=> f.varestatus));
+
+  const deptSel = E('logDept');
+  const fracSel = E('logFrac');
+  const vsSel   = E('logVarestatus');
+
+  deptSel.innerHTML = '<option value="">Alle avdelinger</option>' + depts.map(v=>`<option>${v}</option>`).join('');
+  fracSel.innerHTML = '<option value="">Alle fraksjoner</option>' + fracs.map(v=>`<option>${v}</option>`).join('');
+  vsSel.innerHTML   = '<option value="">Alle varestatuser</option>' + vstats.map(v=>`<option>${v}</option>`).join('');
+}
+
+function renderFeedbacks() {
+  const feedbacks = loadJSON('data/feedback.json', []);  // Same as script.js
+  const list = E('feedbackList');  // Assume ID 'feedbackList' in HTML
+  list.innerHTML = feedbacks.map(f => `
+    <div class="border rounded p-3 mb-2">
+      <div class="font-semibold">Prøve: ${f.folgenummer}</div>
+      <div>Kommentar: ${f.comment}</div>
+      <a href="${f.pdfData}" download="${f.folgenummer}-feedback.pdf" class="text-blue-600 hover:underline">Last ned PDF</a>
+      <div class="text-xs text-slate-500">Dato: ${f.date}</div>
+    </div>
+  `).join('') || '<p class="text-slate-500">Ingen tilbakemeldinger ennå.</p>';
+}
+
+// Call on tab click (add to showSection or tab-feedback listener)
+
+function exportReceiptPdf(r){
+  const { jsPDF }=window.jspdf;
+  const doc = new jsPDF({unit:'pt',format:'a4'});
+  const m=36; let y=m;
+  doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.text(`Kvittering #${r.id} – ${r.date} – ${r.takenBy||'-'}`, m, y); y+=20;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  if(!r.samples?.length){ doc.text('Ingen prøver.', m, y); }
+  r.samples.forEach(s=>{
+    doc.text(`• ${s.folgenummer} – ${s.department||'-'} – ${s.itemNumber} – ${s.varestatus} – ${s.dateTaken}`, m, y);
+    y+=14;
+    if (y>770){ doc.addPage(); y=m; }
+  });
+  const name = `${r.id}-${r.date}-${(r.takenBy||'-').replace(/\s+/g,'_')}.pdf`;
+  doc.save(name);
+}
+exportAllReceiptsBtn.addEventListener('click', ()=>{
+  RECEIPTS.forEach(exportReceiptPdf);
+  if (CUR_RECEIPT && CUR_RECEIPT.samples.length) exportReceiptPdf(CUR_RECEIPT);
+});
+
+const deleteAllReceiptsBtn = document.getElementById('deleteAllReceipts');
+deleteAllReceiptsBtn.addEventListener('click', () => {
+  if (confirm('Er du sikker på at du vil slette alle kvitteringer? Dette kan ikke angres.')) {
+    localStorage.removeItem('data/receipts.json');
+    localStorage.removeItem('data/current_receipt.json');
+    RECEIPTS = [];
+    CUR_RECEIPT = null;
+    renderReceipts(); // Oppdater UI
+    alert('Alle kvitteringer slettet.');
+  }
+});
+function getNextSampleNumber() {
+  let next = parseInt(localStorage.getItem('nextSampleNumber') || '1', 10);
+  const folge = 'a' + next;
+  next++;
+  localStorage.setItem('nextSampleNumber', next.toString());
+  return folge;
+}
+
+const labBtn = document.getElementById('labBtn');
+const labPassDlg = document.getElementById('labPassDlg');
+const labPassInput = document.getElementById('labPassInput');
+const labPassErr = document.getElementById('labPassErr');
+const labPassCancel = document.getElementById('labPassCancel');
+const labPassSubmit = document.getElementById('labPassSubmit');
+
+labBtn.addEventListener('click', () => {
+    console.log("clicked")
+  labPassInput.value = '';
+  labPassErr.classList.add('hidden');
+  labPassDlg.showModal();
+});
+
+labPassCancel.addEventListener('click', () => labPassDlg.close());
+
+labPassSubmit.addEventListener('click', () => {
+  if (labPassInput.value === 'adminlab123') {
+    window.location.href = 'main.html'; // Redirect til main.html
+  } else {
+    labPassErr.classList.remove('hidden');
+  }
+});
+
+function isFirstOfMonthForFlis(department, fraction) {
+  const now = new Date();
+  const currentYearMonth = `${now.getFullYear()}-${now.getMonth() + 1}`;  // f.eks. "2025-10"
+  // Filtrer samples for samme department, fraction, og måned
+  const relevantSamples = samples.filter(s => 
+    s.department === department && 
+    s.itemNumber === fraction && 
+    s.dateTaken && s.dateTaken.startsWith(currentYearMonth)
+  );
+  // Sjekk om noen av disse har flis-analyse fullført (f.eks. flis.ok === true eller analyses inkluderer 'FLIS' med data)
+  const hasFlisDone = relevantSamples.some(s => 
+    s.analyses.includes('FLIS') && s.flis && s.flis.ok === true
+  );
+  return !hasFlisDone;  // Return true hvis ingen flis gjort denne måneden (dvs. dette er første som trenger flis)
+}
+
+/* ===== Init ===== */
+function firstFillRegister(){
+  reg.departmentSelect.value='';
+  reg.fractionSelect.innerHTML='';
+}
+
+reg.folgenummer.value = getCurrentNextFolge();
+fillProvetakerSelect();
+renderDeptPills(); renderK2(); fillDeptInfo(); fillFracInfo(); renderInfo(); firstFillRegister();
+showSection('tab-register');
+document.addEventListener('DOMContentLoaded', () => {
+
+  renderFeedback();  // viser eksisterende tilbakemeldinger ved oppstart
+});
+
+
+
+</script>
+
+</body>
+</html>
